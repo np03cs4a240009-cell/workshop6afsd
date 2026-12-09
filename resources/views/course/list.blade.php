@@ -1,31 +1,123 @@
-<x-layouts.app title="Courses">
-    <h1>Courses</h1>
-    <a href="{{ route('courses.create') }}" class="btn">Create Course</a>
+<x-layouts.app title="Students">
+    <h1>Students</h1>
+    <a href="{{ route('students.create') }}" class="btn">Create Student</a>
+
+    <div class="form-group">
+        <label for="student-search">Search Students</label>
+        <input
+            type="search"
+            id="student-search"
+            placeholder="Search students..."
+        >
+    </div>
+
     <table>
         <thead>
             <tr>
-                <th>ID</th><th>Name</th><th>Duration</th><th>Fee</th>
-                <th>Difficulty</th><th>Active</th><th>Actions</th>
+                <th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Actions</th>
             </tr>
         </thead>
-        <tbody>
-            @forelse($courses as $course)
-                <tr>
-                    <td>{{ $course->id }}</td>
-                    <td>{{ $course->name }}</td>
-                    <td>{{ $course->duration }} weeks</td>
-                    <td>{{ number_format($course->fee, 2) }}</td>
-                    <td>{{ $course->difficulty }}</td>
-                    <td>{{ $course->is_active ? 'Yes' : 'No' }}</td>
-                    <td>
-                        <a href="{{ route('courses.show', $course) }}">View</a>
-                        <a href="{{ route('courses.edit', $course) }}">Edit</a>
-                        <x-delete-form :action="route('courses.destroy', $course)" />
-                    </td>
-                </tr>
-            @empty
-                <tr><td colspan="7">No courses found.</td></tr>
-            @endforelse
+        <tbody id="student-table-body">
+            {{-- Students will be loaded using Fetch API --}}
         </tbody>
     </table>
+
+    <div id="student-pagination">
+        <button type="button" id="student-previous" disabled>Previous</button>
+        <span id="student-page">Page 1</span>
+        <button type="button" id="student-next">Next</button>
+    </div>
+
+    <script>
+        let currentStudentPage = 1;
+        let lastStudentPage = 1;
+        let studentController = null;
+        let studentTimeout;
+
+        const esc = s => String(s ?? '').replace(/[&<>"']/g,
+            c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+        function renderStudents(data) {
+            if (data.students.length === 0) {
+                return `<tr><td colspan="5">No students found.</td></tr>`;
+            }
+
+            let rows = '';
+            data.students.forEach(student => {
+                rows += `
+                    <tr>
+                        <td>${esc(student.id)}</td>
+                        <td>${esc(student.name)}</td>
+                        <td>${esc(student.email)}</td>
+                        <td>${esc(student.phone)}</td>
+                        <td>
+                            <a href="/students/${student.id}">View</a>
+                            <a href="/students/${student.id}/edit">Edit</a>
+                        </td>
+                    </tr>
+                `;
+            });
+            return rows;
+        }
+
+        function updateStudentPagination(currentStudentPage, lastStudentPage) {
+            document.querySelector('#student-previous').disabled = currentStudentPage === 1;
+            document.querySelector('#student-next').disabled = currentStudentPage === lastStudentPage;
+            document.querySelector('#student-page').textContent = `Page ${currentStudentPage}`;
+        }
+
+        async function loadStudents(page = 1) {
+            const search = document.querySelector('#student-search').value.trim();
+            const tbody = document.querySelector('#student-table-body');
+
+            if (studentController) studentController.abort();
+            studentController = new AbortController();
+
+            const params = new URLSearchParams({ page });
+            if (search) params.set('search', search);
+
+            try {
+                const response = await fetch(`/students/data?${params}`, {
+                    signal: studentController.signal,
+                    headers: { 'Accept': 'application/json' }
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Server error: ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                tbody.innerHTML = renderStudents(data);
+                currentStudentPage = data.current_page;
+                lastStudentPage = data.last_page;
+                updateStudentPagination(currentStudentPage, lastStudentPage);
+            } catch (error) {
+                if (error.name === 'AbortError') return;
+                tbody.innerHTML =
+                    '<tr><td colspan="5">Something went wrong. Please try again.</td></tr>';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            loadStudents(1);
+        });
+
+        document.querySelector('#student-next').addEventListener('click', function () {
+            if (currentStudentPage < lastStudentPage) {
+                loadStudents(currentStudentPage + 1);
+            }
+        });
+
+        document.querySelector('#student-previous').addEventListener('click', function () {
+            if (currentStudentPage > 1) {
+                loadStudents(currentStudentPage - 1);
+            }
+        });
+
+        document.querySelector('#student-search').addEventListener('input', function () {
+            clearTimeout(studentTimeout);
+            studentTimeout = setTimeout(() => loadStudents(1), 300);
+        });
+    </script>
 </x-layouts.app>
