@@ -1,4 +1,4 @@
-<x-layout>
+<x-layouts.app title="Login">
     <h1 class="text-2xl font-bold mb-4">Login</h1>
     <form method="POST" action="{{ route('login.submit') }}" class="space-y-3">
         @csrf
@@ -13,4 +13,4 @@
         </div>
         <button class="bg-blue-600 text-white px-4 py-2 rounded">Log In</button>
     </form>
-</x-layout>
+</x-layouts.app>
